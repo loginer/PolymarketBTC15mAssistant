@@ -318,6 +318,10 @@ async function fetchPolymarketSnapshot() {
 
   let upTokenId = null;
   let downTokenId = null;
+  
+  // DEBUG: Log token mapping diagnostics
+  console.log(`[DEBUG] Token mapping - outcomes: ${JSON.stringify(outcomes)}, clobTokenIds: ${JSON.stringify(clobTokenIds)}, looking for: "${CONFIG.polymarket.upOutcomeLabel}" / "${CONFIG.polymarket.downOutcomeLabel}"`);
+  
   for (let i = 0; i < outcomes.length; i += 1) {
     const label = String(outcomes[i]);
     const tokenId = clobTokenIds[i] ? String(clobTokenIds[i]) : null;
@@ -326,6 +330,8 @@ async function fetchPolymarketSnapshot() {
     if (label.toLowerCase() === CONFIG.polymarket.upOutcomeLabel.toLowerCase()) upTokenId = tokenId;
     if (label.toLowerCase() === CONFIG.polymarket.downOutcomeLabel.toLowerCase()) downTokenId = tokenId;
   }
+  
+  console.log(`[DEBUG] Token mapping result - upTokenId: ${upTokenId !== null ? upTokenId.slice(0, 20) + '...' : 'null'}, downTokenId: ${downTokenId !== null ? downTokenId.slice(0, 20) + '...' : 'null'}`);
 
   const upIndex = outcomes.findIndex((x) => String(x).toLowerCase() === CONFIG.polymarket.upOutcomeLabel.toLowerCase());
   const downIndex = outcomes.findIndex((x) => String(x).toLowerCase() === CONFIG.polymarket.downOutcomeLabel.toLowerCase());
@@ -432,6 +438,9 @@ async function main() {
     const chainlinkWsPrice = chainlinkWsTick?.price ?? null;
 
     try {
+      // DEBUG: Log price feed sources before resolution
+      console.log(`[DEBUG] Price feed sources - polymarketWs: ${polymarketWsPrice !== null ? '$' + polymarketWsPrice.toFixed(2) + ' (ts=' + polymarketWsTick?.updatedAt + ')' : 'null'}, chainlinkWs: ${chainlinkWsPrice !== null ? '$' + chainlinkWsPrice.toFixed(2) + ' (ts=' + chainlinkWsTick?.updatedAt + ')' : 'null'}`);
+      
       const chainlinkPromise = polymarketWsPrice !== null
         ? Promise.resolve({ price: polymarketWsPrice, updatedAt: polymarketWsTick?.updatedAt ?? null, source: "polymarket_ws" })
         : chainlinkWsPrice !== null
@@ -579,6 +588,10 @@ async function main() {
 
       const spotPrice = wsPrice ?? lastPrice;
       const currentPrice = chainlink?.price ?? null;
+      
+      // DEBUG: Log price resolution result
+      console.log(`[DEBUG] Price resolution - spotPrice: ${spotPrice !== null ? '$' + spotPrice.toFixed(2) : 'null'}, currentPrice: ${currentPrice !== null ? '$' + currentPrice.toFixed(2) : 'null'}, source: ${chainlink?.source || 'none'}, updatedAt: ${chainlink?.updatedAt || 'none'}`);
+      
       const marketSlug = poly.ok ? String(poly.market?.slug ?? "") : "";
       const marketStartMs = poly.ok && poly.market?.eventStartTime ? new Date(poly.market.eventStartTime).getTime() : null;
 
@@ -724,6 +737,17 @@ async function main() {
       console.log("────────────────────────────");
       console.log(`Error: ${err?.message ?? String(err)}`);
       console.log("────────────────────────────");
+    }
+    
+    // DEBUG: Log critical null values that could indicate issues
+    if (wsPrice === null && lastPrice === null) {
+      console.log(`[DEBUG] WARNING: Both wsPrice and lastPrice are null - no Binance price available`);
+    }
+    if (polymarketWsPrice === null && chainlinkWsPrice === null && chainlink?.price === null) {
+      console.log(`[DEBUG] WARNING: All price sources are null - no oracle price available`);
+    }
+    if (!poly.ok) {
+      console.log(`[DEBUG] WARNING: Polymarket snapshot not OK - reason: ${poly.reason || 'unknown'}`);
     }
 
     await sleep(CONFIG.pollIntervalMs);

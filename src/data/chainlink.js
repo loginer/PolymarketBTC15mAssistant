@@ -51,14 +51,21 @@ async function jsonRpcRequest(rpcUrl, method, params) {
     });
 
     if (!res.ok) {
+      console.log(`[DEBUG] RPC HTTP error: ${rpcUrl} - status ${res.status}`);
       throw new Error(`rpc_http_${res.status}`);
     }
 
     const data = await res.json();
     if (data.error) {
+      console.log(`[DEBUG] RPC error: ${rpcUrl} - code ${data.error.code}`);
       throw new Error(`rpc_error_${data.error.code}`);
     }
     return data.result;
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      console.log(`[DEBUG] RPC timeout: ${rpcUrl}`);
+    }
+    throw err;
   } finally {
     clearTimeout(t);
   }
@@ -100,11 +107,14 @@ export async function fetchChainlinkBtcUsd() {
 
   const aggregator = CONFIG.chainlink.btcUsdAggregator;
 
+  console.log(`[DEBUG] Chainlink fetch - trying ${rpcs.length} RPCs`);
+  
   for (const rpc of rpcs) {
     preferredRpcUrl = rpc;
     try {
       if (cachedDecimals === null) {
         cachedDecimals = await fetchDecimals(rpc, aggregator);
+        console.log(`[DEBUG] Decimals from ${rpc}: ${cachedDecimals}`);
       }
 
       const round = await fetchLatestRoundData(rpc, aggregator);
@@ -119,12 +129,16 @@ export async function fetchChainlinkBtcUsd() {
       };
       cachedFetchedAtMs = now;
       preferredRpcUrl = rpc;
+      console.log(`[DEBUG] Chainlink price from ${rpc}: $${price.toFixed(2)}, updatedAt: ${cachedResult.updatedAt}`);
       return cachedResult;
-    } catch {
+    } catch (err) {
+      console.log(`[DEBUG] Failed to fetch from ${rpc}: ${err?.message || String(err)}`);
       cachedDecimals = null;
       continue;
     }
   }
+  
+  console.log(`[DEBUG] All Chainlink RPCs failed, returning cached/stale result`);
 
   return cachedResult;
 }

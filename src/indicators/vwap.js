@@ -1,5 +1,8 @@
 export function computeSessionVwap(candles) {
-  if (!Array.isArray(candles) || candles.length === 0) return null;
+  if (!Array.isArray(candles) || candles.length === 0) {
+    console.log(`[DEBUG] VWAP: empty candles array`);
+    return null;
+  }
 
   let pv = 0;
   let v = 0;
@@ -8,7 +11,10 @@ export function computeSessionVwap(candles) {
     pv += tp * c.volume;
     v += c.volume;
   }
-  if (v === 0) return null;
+  if (v === 0) {
+    console.log(`[DEBUG] VWAP: total volume is zero (candles=${candles.length})`);
+    return null;
+  }
   return pv / v;
 }
 

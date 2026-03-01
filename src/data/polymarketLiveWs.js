@@ -46,6 +46,7 @@ export function startPolymarketChainlinkPriceStream({
   const connect = () => {
     if (closed) return;
 
+    console.log(`[DEBUG] Polymarket WS connecting to ${wsUrl}`);
     ws = new WebSocket(wsUrl, {
       handshakeTimeout: 10_000,
       agent: wsAgentForUrl(wsUrl)
@@ -53,6 +54,7 @@ export function startPolymarketChainlinkPriceStream({
 
     const scheduleReconnect = () => {
       if (closed) return;
+      console.log(`[DEBUG] Polymarket WS reconnecting in ${reconnectMs}ms`);
       try {
         ws?.terminate();
       } catch {
@@ -65,6 +67,7 @@ export function startPolymarketChainlinkPriceStream({
     };
 
     ws.on("open", () => {
+      console.log(`[DEBUG] Polymarket WS connected, subscribing to crypto_prices_chainlink`);
       reconnectMs = 500;
       try {
         ws.send(
@@ -100,6 +103,7 @@ export function startPolymarketChainlinkPriceStream({
 
       lastPrice = price;
       lastUpdatedAt = updatedAtMs ?? lastUpdatedAt;
+      console.log(`[DEBUG] Polymarket WS received price: $${price.toFixed(2)}, symbol: ${symbol}`);
 
       if (typeof onUpdate === "function") {
         onUpdate({ price: lastPrice, updatedAt: lastUpdatedAt, source: "polymarket_ws" });

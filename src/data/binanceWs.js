@@ -23,9 +23,11 @@ export function startBinanceTradeStream({ symbol = CONFIG.symbol, onUpdate } = {
     if (closed) return;
 
     const url = buildWsUrl(symbol);
+    console.log(`[DEBUG] Binance WS connecting to ${url}`);
     ws = new WebSocket(url, { agent: wsAgentForUrl(url) });
 
     ws.on("open", () => {
+      console.log(`[DEBUG] Binance WS connected`);
       reconnectMs = 500;
     });
 
@@ -44,6 +46,7 @@ export function startBinanceTradeStream({ symbol = CONFIG.symbol, onUpdate } = {
 
     const scheduleReconnect = () => {
       if (closed) return;
+      console.log(`[DEBUG] Binance WS reconnecting in ${reconnectMs}ms`);
       try {
         ws?.terminate();
       } catch {
